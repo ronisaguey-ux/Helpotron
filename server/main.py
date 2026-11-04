@@ -1722,8 +1722,18 @@ def create_user(body: UserIn, db: Session = Depends(get_db), current_user: User 
     user = db.query(User).filter(User.id == current_user.id).first() or current_user
     if body.public_id != user.public_id and not is_admin_user(user):
         raise HTTPException(403, "Cannot modify another user's profile")
-    if body.telegram_id:
-        user.telegram_id = body.telegram_id
+    # A Telegram chat id is an identity the bot trusts (telegram_bot._find_or_link
+    # resolves an incoming chat to the account holding it, and exports are sent to
+    # it). Accepting any typed value let an account claim a chat it does not own:
+    # squat a stranger's id so their bot messages act on the claimant's account,
+    # or point the bot's document sends at someone else's chat. The only proof of
+    # ownership is messaging the bot, which links the chat itself.
+    if body.telegram_id and body.telegram_id != user.telegram_id:
+        raise HTTPException(
+            403,
+            "A Telegram chat can't be set by hand. Message the Helpotron bot from "
+            "that Telegram account to link it.",
+        )
     db.commit()
     from .credits import get_token_balance
     return {"public_id": user.public_id, "plan": user.plan, "tokens": get_token_balance(user)}

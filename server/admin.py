@@ -881,8 +881,21 @@ async def change_user_password(public_id: str, req: ChangeUserPasswordRequest, r
         raise HTTPException(400, "Password must be at least 8 characters")
     if req.recovery_code:
         try:
-            verify_and_reset(db, public_id=public_id, new_password=req.new_password,
-                             code=req.recovery_code, by="admin")
+            result = verify_and_reset(db, public_id=public_id, new_password=req.new_password,
+                                      code=req.recovery_code, by="admin")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        # A 2FA account makes verify_and_reset RETURN a challenge instead of
+        # resetting; reporting success here told the operator the password had
+        # changed when it had not.
+        if (result or {}).get("status") != "success":
+            raise HTTPException(
+                409,
+                f"Password NOT changed: {public_id} has two-factor sign-in on, so a "
+                "recovery code alone cannot reset it. Change it without the recovery "
+                "code (admin override) instead.",
+            )
+        try:
             return {"message": f"Password reset for {public_id} (recovery code consumed). User sessions revoked."}
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
