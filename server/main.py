@@ -1526,15 +1526,28 @@ def admin_check(request: Request, db: Session = Depends(get_db), current_user: U
 
 
 @app.get("/api/admin/users")
-def get_admin_users(request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
-    """List all registered users for admin dashboard."""
-    users = db.query(User).all()
+def get_admin_users(request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_admin),
+                    limit: int | None = Query(default=None, ge=1, le=1000),
+                    offset: int = Query(default=0, ge=0)):
+    """List registered users for admin dashboard.
+
+    Default (no limit) returns every user, as the dashboard expects; limit/offset
+    page through them in id order. Credit balances come from one grouped ledger
+    query rather than a SUM per user.
+    """
+    q = db.query(User).order_by(User.id)
+    if offset:
+        q = q.offset(offset)
+    if limit is not None:
+        q = q.limit(limit)
+    users = q.all()
+    balances = credits.effective_credits_balances(db, users)
     return [
         {
             "id": u.id,
             "public_id": u.public_id,
             "plan": u.plan,
-            "credits": credits.effective_credits_balance(db, u),
+            "credits": balances[u.id],
             "token_balance": float((u.settings or {}).get("token_balance", 0) or 0),
             "is_active": True,
             "role": getattr(u, "role", "user"),
