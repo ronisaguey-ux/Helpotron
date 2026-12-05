@@ -185,7 +185,10 @@ class TwilioSMSService:
             logger.info("[Mock SMS] To: %s | Message: %s", to_phone, message)
             return True
 
-        acct_id = account_sid if (account_sid and account_sid.startswith("AC")) else "ACa445da2bd4ea5bc6afb1e7fa092919b9"
+        acct_id = account_sid if (account_sid and account_sid.startswith("AC")) else ""
+        if not acct_id:
+            logger.error("Twilio account SID is not configured; refusing to guess one")
+            return False
         url = f"https://api.twilio.com/2010-04-01/Accounts/{acct_id}/Messages.json"
         data: Dict[str, str] = {
             "To": to_phone,
@@ -249,7 +252,10 @@ class TwilioSMSService:
         auth_tuple = (api_key_sid, api_key_secret) if (api_key_sid and api_key_secret) else None
         if not auth_tuple or not message_sid:
             return None
-        acct_id = account_sid if (account_sid and account_sid.startswith("AC")) else "ACa445da2bd4ea5bc6afb1e7fa092919b9"
+        acct_id = account_sid if (account_sid and account_sid.startswith("AC")) else ""
+        if not acct_id:
+            logger.error("Twilio account SID is not configured; refusing to guess one")
+            return None
         url = f"https://api.twilio.com/2010-04-01/Accounts/{acct_id}/Messages/{message_sid}.json"
         try:
             async with httpx.AsyncClient(timeout=10) as client:
