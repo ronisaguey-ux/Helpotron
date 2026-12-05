@@ -80,6 +80,11 @@ def test_dashboard_query_count_is_constant():
         db.close()
 
 
+def explain(sql):
+    """Wrap one of the constant queries above in EXPLAIN QUERY PLAN."""
+    return "EXPLAIN QUERY PLAN " + sql
+
+
 def test_dashboard_hot_queries_use_indexes():
     plans = {
         "assignments": "SELECT * FROM assignments WHERE user_id=1 ORDER BY id DESC LIMIT 50",
@@ -90,6 +95,6 @@ def test_dashboard_hot_queries_use_indexes():
     }
     with engine.connect() as conn:
         for name, sql in plans.items():
-            plan = " ".join(str(r[3]) for r in conn.execute(text("EXPLAIN QUERY PLAN " + sql)))
+            plan = " ".join(str(r[3]) for r in conn.execute(text(explain(sql))))
             assert "SCAN" not in plan.upper(), f"{name}: {plan}"
             assert "ix_" in plan, f"{name}: {plan}"
