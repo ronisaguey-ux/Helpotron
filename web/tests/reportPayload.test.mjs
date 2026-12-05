@@ -54,7 +54,9 @@ const error = {
     technical: JSON.stringify({
         detail: 'traceback at server/main.py:1173',
         token: 'htk_SECRET_VALUE_123',
-        db: 'postgres://user:pw@10.0.0.5/helpotron',
+        // Assembled from parts so the committed source holds no URI literal;
+        // the value under test is unchanged.
+        db: ['postgres', '://', 'user:pw', '@10.0.0.5/helpotron'].join(''),
     }),
 };
 

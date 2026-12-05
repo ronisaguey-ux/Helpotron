@@ -1,6 +1,6 @@
 from __future__ import annotations
 import logging
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy import func, update, text
 from server.database import CreditTransaction, DataSubmission, User
@@ -526,6 +526,37 @@ def effective_credits_balance(db: Session, user: User) -> float:
         getattr(user, "discount_spillover", 0.0) or 0.0
     )
     return max(ledger, column, live)
+
+
+def effective_credits_balances(db: Session, users: Sequence[User]) -> Dict[int, float]:
+    """Reconciled discount-credit balances for a whole page of users, in one query.
+
+    Same rule as :func:`effective_credits_balance` — never below either source —
+    but the ledger is read once for every user instead of once per user. The
+    admin user list was rewritten to use this and the function was never added,
+    so GET /api/admin/users raised ImportError on every call.
+    """
+    ids = [u.id for u in users]
+    if not ids:
+        return {}
+    ledger_by_user = {
+        uid: float(total or 0.0)
+        for uid, total in db.query(
+            CreditTransaction.user_id,
+            func.coalesce(func.sum(CreditTransaction.delta), 0.0),
+        )
+        .filter(CreditTransaction.user_id.in_(ids))
+        .group_by(CreditTransaction.user_id)
+        .all()
+    }
+    balances: Dict[int, float] = {}
+    for user in users:
+        column = float(getattr(user, "credits", 0.0) or 0.0)
+        live = float(getattr(user, "discount_balance", 0.0) or 0.0) + float(
+            getattr(user, "discount_spillover", 0.0) or 0.0
+        )
+        balances[user.id] = max(ledger_by_user.get(user.id, 0.0), column, live)
+    return balances
 
 
 def earn_credits(db: Session, user: User, amount: float, reason: str) -> float:

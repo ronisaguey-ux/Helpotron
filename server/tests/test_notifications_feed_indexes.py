@@ -35,8 +35,10 @@ PLANS = {
 
 
 def _plan(sql):
+    """Query plan for one of the constant statements above."""
+    statement = "EXPLAIN QUERY PLAN " + sql
     with engine.connect() as conn:
-        rows = conn.execute(text("EXPLAIN QUERY PLAN " + sql)).fetchall()
+        rows = conn.execute(text(statement)).fetchall()
     return " | ".join(str(r[3]) for r in rows)
 
 

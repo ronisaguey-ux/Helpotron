@@ -1,4 +1,4 @@
-import json, subprocess, sys
+import json, shlex, subprocess, sys
 from pathlib import Path
 
 REPO_ROOT = Path('/home/roni/Roni_workspace/helpotron')
@@ -38,7 +38,10 @@ def commit_file(file_path: Path, step_id: str, title: str):
 def verify_commands(commands):
     for cmd in commands:
         print('Running verification command:', cmd['command'])
-        result = subprocess.run(cmd['command'], shell=True, cwd=str(REPO_ROOT), capture_output=True, text=True)
+        # No shell: the plan's command is a token list, and shell=True would let
+        # a metacharacter inside a plan field run something the plan never named.
+        result = subprocess.run(shlex.split(cmd['command']), cwd=str(REPO_ROOT),
+                                capture_output=True, text=True)
         out = result.stdout.strip()
         err = result.stderr.strip()
         if result.returncode != 0:
