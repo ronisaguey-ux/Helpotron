@@ -167,6 +167,9 @@ def load_ref_model(force: bool = False) -> RefModel:
             )
 
         with open(REF_CACHE, "rb") as f:
+            # The digest check above fails closed, so only the model this
+            # build wrote can reach this line.
+            # shengcun: ignore AST-003
             return pickle.load(f)
 
     # NLTK refuses to load from a world- or group-writable directory, and the
