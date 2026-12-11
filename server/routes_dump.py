@@ -427,8 +427,11 @@ def _calculate_dump_item_cost(item: UniversalDumpItem) -> tuple[int, int, int, f
     est_output_tokens = max(250, min(4000, int(est_input_tokens * 0.6)))
     rates = _rates_for("deepseek/deepseek-v4.1-flash")
     raw_usd = (est_input_tokens / 1000.0) * rates["input"] + (est_output_tokens / 1000.0) * rates["output"]
-    est_cost_usd = raw_usd * 5.0
-    est_cost_tokens = max(1, calculate_task_token_cost(raw_usd) * 5)
+    est_cost_usd = round(raw_usd * 5.0, 6)
+    # Convert the figure the caller is actually shown: rounding (ceil) before vs
+    # after the 5x markup is what made the estimate disagree with the canonical
+    # conversion its own USD value implies.
+    est_cost_tokens = max(1, calculate_task_token_cost(est_cost_usd))
     return est_input_tokens, est_output_tokens, est_cost_tokens, round(est_cost_usd, 6)
 
 
