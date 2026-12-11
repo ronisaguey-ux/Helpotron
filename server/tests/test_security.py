@@ -68,7 +68,11 @@ def test_per_user_rate_limit_on_llm_path(client):
 
 
 def test_per_ip_rate_limit(client):
-    for _ in range(124):
+    # IP_LIMIT moved from 120 to a coarse 400/min flood stop (owner, 2026-10-22:
+    # ordinary page traffic was exhausting the shared bucket). Drive one past it.
+    from server.main import IP_LIMIT
+
+    for _ in range(IP_LIMIT):
         client.get("/api/health")
     assert client.get("/api/health").status_code == 429
 
