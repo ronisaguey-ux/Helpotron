@@ -181,6 +181,20 @@ def test_api_mandatory_purchase_2fa_routes():
     cookies = dict(login_resp.cookies)
     headers = {"X-CSRF-Token": cookies.get("csrf_token", "")}
 
+    # The purchase-challenge email lane reads the address out of the account's
+    # settings; signup never collects one, so store it the way the settings UI
+    # would. Without it the endpoint correctly 400s before it ever reaches the
+    # SMTP check this test is about.
+    from server.database import SessionLocal, User
+
+    _db = SessionLocal()
+    try:
+        _u = _db.query(User).filter(User.public_id == user_id).one()
+        _u.settings = {**(_u.settings or {}), "profile": {"email": "student@example.edu"}}
+        _db.commit()
+    finally:
+        _db.close()
+
     # 1. Send Email 2FA challenge for purchase (now requires auth)
     chal_resp = client.post(
         "/api/auth/2fa/purchase-challenge",
