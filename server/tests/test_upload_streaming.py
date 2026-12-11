@@ -91,7 +91,13 @@ async def test_dump_upload_streams_file_into_dump_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(dump_mod, "DUMP_DIR", tmp_path)
     monkeypatch.setattr(routes_dump, "DUMP_DIR", tmp_path)
 
-    async def _no_extract(**_kw):
+    seen = {}
+
+    async def _no_extract(**kw):
+        seen.update(kw)
+        # The upload must be on disk, byte-exact, before extraction runs.
+        with open(kw["file_path"], "rb") as fh:
+            seen["bytes"] = fh.read()
         return "", "test"
 
     monkeypatch.setattr(dump_mod.AssignmentDumpManager, "extract_text_from_file", staticmethod(_no_extract))
@@ -105,9 +111,11 @@ async def test_dump_upload_streams_file_into_dump_dir(tmp_path, monkeypatch):
         )
         item = db.query(UniversalDumpItem).filter(UniversalDumpItem.id == resp["dump_id"]).one()
         assert item.file_size_bytes == len(data)
-        assert open(item.file_path, "rb").read() == data
-        assert os.path.dirname(item.file_path) == str(tmp_path)
-        assert not [p for p in os.listdir(tmp_path) if p.startswith(".incoming-")]
+        assert seen["bytes"] == data
+        assert os.path.dirname(seen["file_path"]) == str(tmp_path)
+        # Retention (audit-v5 A3) keeps extracted_text and drops the raw bytes.
+        assert item.file_path is None
+        assert os.listdir(tmp_path) == []
     finally:
         db.close()
 
@@ -135,7 +143,12 @@ async def test_dump_upload_empty_file_400_and_no_leftover(tmp_path, monkeypatch)
 async def test_process_dump_upload_still_accepts_bytes(tmp_path, monkeypatch):
     monkeypatch.setattr(dump_mod, "DUMP_DIR", tmp_path)
 
-    async def _no_extract(**_kw):
+    seen = {}
+
+    async def _no_extract(**kw):
+        seen.update(kw)
+        with open(kw["file_path"], "rb") as fh:
+            seen["bytes"] = fh.read()
         return "", "test"
 
     monkeypatch.setattr(dump_mod.AssignmentDumpManager, "extract_text_from_file", staticmethod(_no_extract))
@@ -146,6 +159,8 @@ async def test_process_dump_upload_still_accepts_bytes(tmp_path, monkeypatch):
             db=db, user=user, filename="a.txt", content=b"abc",
         )
         assert item.file_size_bytes == 3
-        assert open(item.file_path, "rb").read() == b"abc"
+        assert seen["bytes"] == b"abc"
+        # Retention drops the raw bytes after extraction.
+        assert item.file_path is None
     finally:
         db.close()
