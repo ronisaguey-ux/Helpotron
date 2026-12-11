@@ -331,7 +331,9 @@ def test_generation_failure_credits_back(client, unique_user, auth_headers, top_
     top_up_tokens(unique_user, 300, auth_headers)
 
     r = client.post("/api/summary", json={"public_id": unique_user, "transcript_text": "some lecture"}, headers=auth_headers)
-    assert r.status_code == 500
+    # Upstream failure is a 502 with an actionable sentence (main._material_endpoint);
+    # 500 read like our own bug when the provider was simply down.
+    assert r.status_code == 502
     assert client.get(f"/api/credits/{unique_user}", headers=auth_headers).json()["tokens"] == 3.0  # unchanged
 
 
@@ -353,8 +355,12 @@ def test_transcribe_without_backend_returns_clear_error(client, unique_user, aut
         files={"file": ("lecture.webm", b"not really audio", "audio/webm")},
         headers=auth_headers,
     )
-    assert r.status_code == 500  # no whisper backend configured — clean error, not 422
-    assert "Gemini transcription failed" in r.json()["detail"] or "Transcription is not configured" in r.json()["detail"]
+    assert r.status_code == 502  # no whisper backend configured — clean upstream error, not 422
+    detail = r.json()["detail"]
+    # A missing backend is an upstream condition, so the caller gets 502 plus a
+    # sentence it can act on (main.transcribe maps the failure) — never a 422
+    # that blames the request, and never an empty body.
+    assert "Transcription failed" in detail or "not configured" in detail
 
 
 def test_transcribe_accepts_query_param_too(client, unique_user, auth_headers):
@@ -364,8 +370,12 @@ def test_transcribe_accepts_query_param_too(client, unique_user, auth_headers):
         files={"file": ("lecture.webm", b"not really audio", "audio/webm")},
         headers=auth_headers,
     )
-    assert r.status_code == 500
-    assert "Gemini transcription failed" in r.json()["detail"] or "Transcription is not configured" in r.json()["detail"]
+    assert r.status_code == 502
+    detail = r.json()["detail"]
+    # A missing backend is an upstream condition, so the caller gets 502 plus a
+    # sentence it can act on (main.transcribe maps the failure) — never a 422
+    # that blames the request, and never an empty body.
+    assert "Transcription failed" in detail or "not configured" in detail
 
 
 def test_unknown_provider_rejected(client, unique_user, auth_headers):
