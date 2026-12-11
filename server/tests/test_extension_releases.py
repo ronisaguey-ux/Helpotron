@@ -114,7 +114,7 @@ def test_read_receipt_is_per_user_and_idempotent(monkeypatch):
 
 def test_admin_publish_annotates_release(monkeypatch):
     releases = _releases(monkeypatch, "9.4.0")
-    assert releases[0]["notes"] == "Helpotron Extension updated to v9.4.0."
+    assert releases[0]["notes"] == routes_extension.RELEASE_NOTE_TEMPLATE.format(version="9.4.0")
 
     token_user = _mk_user(USER_A)
     forbidden = client.post(
@@ -141,7 +141,7 @@ def test_admin_publish_annotates_release(monkeypatch):
 
 def test_version_endpoint_serves_db_notes(monkeypatch):
     releases = _releases(monkeypatch, "9.4.0")
-    assert releases[0]["notes"] == "Helpotron Extension updated to v9.4.0."
+    assert releases[0]["notes"] == routes_extension.RELEASE_NOTE_TEMPLATE.format(version="9.4.0")
 
     # Admin annotates everything, then /version must reflect the DB row
     token_admin = _mk_user(ADMIN, role="admin")
