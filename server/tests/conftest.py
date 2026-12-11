@@ -5,6 +5,10 @@ from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_helpotron.db"
 os.environ["OMNIROUTE_API_BASE"] = "http://localhost:9"  # never reachable in tests
+# reporter_ref HMACs the reporter id to correlate reports without storing it.
+# It returns None when no key exists, so a suite with no salt silently lost the
+# correlation it was meant to prove. Production sets SECRET_KEY; pin one here.
+os.environ.setdefault("DATALAKE_SALT", "test-datalake-salt")
 
 _SESSION_TEST_LAKE = Path(tempfile.mkdtemp(prefix="helpotron_test_lake_"))
 os.environ["DATA_LAKE_DIR"] = str(_SESSION_TEST_LAKE)
