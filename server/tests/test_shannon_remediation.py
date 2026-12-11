@@ -857,9 +857,14 @@ def test_authz_10_simulation_toggle_requires_authentication(client):
     resp_unauth = client.post("/api/simulation/toggle", json={"enabled": True})
     assert resp_unauth.status_code == 401
 
-    # Authenticated request succeeds
-    headers = _get_user_headers(client, "sim_test_user")
-    resp_auth = client.post("/api/simulation/toggle", headers=headers, json={"enabled": False})
+    # A plain member cannot flip a platform-wide switch (require_admin).
+    member = _get_user_headers(client, "sim_test_user")
+    resp_member = client.post("/api/simulation/toggle", headers=member, json={"enabled": False})
+    assert resp_member.status_code == 403
+
+    # An admin can.
+    admin = _get_admin_headers(client, "sim_test_admin")
+    resp_auth = client.post("/api/simulation/toggle", headers=admin, json={"enabled": False})
     assert resp_auth.status_code == 200
     assert resp_auth.json().get("status") == "success"
 
@@ -996,8 +1001,8 @@ def test_misc_09_team_orchestrator_token_metering():
         except ValueError as e:
             assert "Insufficient tokens" in str(e)
 
-        # 2. Account with tokens is debited DRAFT_COST
-        set_token_balance(user, 500.0)
+        # 2. Account with enough tokens (DRAFT_COST is 1000) is debited DRAFT_COST
+        set_token_balance(user, 5000.0)
         db.commit()
 
         async def mock_gen_draft(*args, **kwargs):
@@ -1007,7 +1012,7 @@ def test_misc_09_team_orchestrator_token_metering():
             res, model = asyncio.run(generate_draft_for_task(user_id, 1, "source", "prompt", "style"))
             assert res == "Generated draft text"
             db.refresh(user)
-            assert get_token_balance(user) == 500.0 - DRAFT_COST
+            assert get_token_balance(user) == 5000.0 - DRAFT_COST
     finally:
         db.close()
 
