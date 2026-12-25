@@ -1,5 +1,7 @@
 # Helpotron — Academic Study Operating System
 
+***NOTE THIS REPO IS NO LONGER MAINTAINED BY ME AND IS A MESS***
+
 [![License: BSL 1.1](https://img.shields.io/badge/License-BSL%201.1-blue.svg)](LICENSE)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688.svg)](https://fastapi.tiangolo.com/)
 [![React 19](https://img.shields.io/badge/Frontend-React%2019-61DAFB.svg)](https://react.dev/)
