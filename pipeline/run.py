@@ -65,15 +65,6 @@ def save_state(state: dict) -> None:
     FINDINGS_FILE.write_text(json.dumps(state, indent=2))
 
 
-def _render_file_list() -> str:
-    lines = []
-    for area, files in SCAN_TARGETS:
-        for f in files:
-            rel = f.relative_to(ROOT)
-            lines.append(f"- {area}: {rel} ({f.stat().st_size} bytes)")
-    return "\n".join(lines)
-
-
 def _file_payloads(pass_num: int) -> str:
     """Pass 0 = even file index, pass 1 = odd — rotation across passes."""
     out = []

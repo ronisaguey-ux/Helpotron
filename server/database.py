@@ -5,7 +5,6 @@ through the session factory here; nothing else constructs connections.
 """
 from __future__ import annotations
 
-import json
 import logging
 from datetime import datetime, timezone
 from typing import Any, Generator, Optional
@@ -54,10 +53,6 @@ def utcnow() -> datetime:
 
 class Base(DeclarativeBase):
     pass
-
-
-def _json_default(v: Any) -> str:
-    return json.dumps(v)
 
 
 class User(Base):
