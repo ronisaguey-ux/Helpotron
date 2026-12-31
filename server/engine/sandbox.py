@@ -44,12 +44,22 @@ if not _si_report["namespace_isolation"]:
     )
 
 
+def _safe_sandbox_id(sandbox_id: str) -> str:
+    """Validate a sandbox id is exactly one safe path component."""
+    sid = str(sandbox_id)
+    if not sid or any(not (c.isalnum() or c in ('_', '-')) for c in sid):
+        raise PermissionError('Invalid sandbox id')
+    return sid
+
+
 def validate_safe_path(base_dir: str | Path, rel_path: str | Path) -> Path:
     """Validate path is inside base_dir and block path traversal (BATCH-03)."""
     base = Path(base_dir).resolve()
     target = (base / rel_path).resolve()
-    if not str(target).startswith(str(base)):
-        raise PermissionError(f"Path traversal detected: {rel_path}")
+    try:
+        target.relative_to(base)
+    except ValueError:
+        raise PermissionError(f"Path traversal detected: {rel_path}") from None
     return target
 
 
@@ -111,8 +121,10 @@ class VirtualSubagentSandbox:
         if ".." in filename or filename.startswith("/") or "\\" in filename:
             raise ValueError(f"Path traversal blocked: '{filename}'")
         target = (self.workspace_dir / filename).resolve()
-        if not str(target).startswith(str(self.workspace_dir)):
-            raise ValueError(f"Path traversal blocked: '{filename}'")
+        try:
+            target.relative_to(self.workspace_dir)
+        except ValueError:
+            raise ValueError(f"Path traversal blocked: '{filename}'") from None
         return target
 
     def write_file(self, filename: str, content: bytes | str) -> str:
@@ -368,14 +380,20 @@ SANDBOX_BASE_DIR = Path('./exports/sandboxes').resolve()
 
 def get_sanitized_sandbox_path(sandbox_id: str, filename: str) -> Path:
     """Return a safe resolved path inside the sandbox boundary."""
-    safe_sandbox_id = ''.join(c for c in sandbox_id if c.isalnum() or c in ('_', '-'))
+    safe_sandbox_id = _safe_sandbox_id(sandbox_id)
     safe_filename = Path(filename).name
+    if not safe_filename:
+        raise PermissionError('Invalid sandbox filename')
 
-    target_dir = (SANDBOX_BASE_DIR / safe_sandbox_id).resolve()
+    base = SANDBOX_BASE_DIR.resolve()
+    target_dir = (base / safe_sandbox_id).resolve()
     target_file = (target_dir / safe_filename).resolve()
 
-    if not str(target_file).startswith(str(SANDBOX_BASE_DIR)):
-        raise PermissionError('Sandbox path traversal violation detected')
+    try:
+        target_dir.relative_to(base)
+        target_file.relative_to(target_dir)
+    except ValueError:
+        raise PermissionError('Sandbox path traversal violation detected') from None
 
     target_dir.mkdir(parents=True, exist_ok=True)
     return target_file
@@ -448,7 +466,12 @@ ALLOWED_SANDBOX_DIR = _init_allowed_sandbox_dir()
 
 def sanitize_sandbox_path(sandbox_id: str, relative_file: str) -> Path:
     """Prevent path traversal by verifying destination is strictly inside sandbox root."""
-    target_root = (ALLOWED_SANDBOX_DIR / sandbox_id).resolve()
+    safe_id = _safe_sandbox_id(sandbox_id)
+    target_root = (ALLOWED_SANDBOX_DIR / safe_id).resolve()
+    try:
+        target_root.relative_to(ALLOWED_SANDBOX_DIR)
+    except ValueError:
+        raise PermissionError(f'Path traversal attempt detected: {sandbox_id}') from None
     target_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         os.chmod(target_root, 0o700)
@@ -457,14 +480,21 @@ def sanitize_sandbox_path(sandbox_id: str, relative_file: str) -> Path:
 
     # Resolve target file path
     target_file = (target_root / relative_file).resolve()
-    if not str(target_file).startswith(str(target_root)):
-        raise PermissionError(f'Path traversal attempt detected: {relative_file}')
+    try:
+        target_file.relative_to(target_root)
+    except ValueError:
+        raise PermissionError(f'Path traversal attempt detected: {relative_file}') from None
     return target_file
 
 
 def run_isolated_command(sandbox_id: str, command_args: list[str], timeout: int = 15) -> tuple[int, str, str]:
     """Execute command in isolated subprocess with the shell disabled."""
-    sandbox_dir = (ALLOWED_SANDBOX_DIR / sandbox_id).resolve()
+    safe_id = _safe_sandbox_id(sandbox_id)
+    sandbox_dir = (ALLOWED_SANDBOX_DIR / safe_id).resolve()
+    try:
+        sandbox_dir.relative_to(ALLOWED_SANDBOX_DIR)
+    except ValueError:
+        raise PermissionError(f'Path traversal attempt detected: {sandbox_id}') from None
     sandbox_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     try:
         os.chmod(sandbox_dir, 0o700)
@@ -475,7 +505,7 @@ def run_isolated_command(sandbox_id: str, command_args: list[str], timeout: int 
         "PATH": os.environ.get("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"),
         "HOME": str(sandbox_dir),
         "TMPDIR": str(sandbox_dir),
-        "SANDBOX_ID": sandbox_id,
+        "SANDBOX_ID": safe_id,
     }
     res = subprocess.run(
         command_args,
