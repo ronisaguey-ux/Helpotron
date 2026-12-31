@@ -103,5 +103,5 @@ Any dispute, claim, or controversy arising out of or relating to these Terms or 
 ## 9. Contact Information
 
 For inquiries regarding these Terms, privacy rights, or institutional licensing:
-- **Email:** `business@rs-systems-web.com` / `business@rs-systems-web.com`
+- **Email:** `contact@saguey.org` / `contact@saguey.org`
 - **Platform:** Helpotron Academic Companion Inc., Academic Data Governance Group
