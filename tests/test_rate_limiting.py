@@ -57,16 +57,17 @@ def test_max_keys_prunes_old_entries():
 
 
 def test_ip_rate_limit_returns_429():
-    """121 rapid GETs against an /api/ path must produce 429 on the last."""
+    """IP_LIMIT+1 rapid GETs against an /api/ path must produce 429 on the last."""
     from fastapi.testclient import TestClient
     from server.ratelimit import limiter
+    from server.main import IP_LIMIT, app
 
     limiter._hits.clear()  # deterministic start for the shared singleton
 
-    from server.main import app
+    total = IP_LIMIT + 1
     with TestClient(app) as c:
-        codes = [c.get("/api/status/dev-rl-user").status_code for _ in range(121)]
-    assert codes[-1] == 429, f"expected 429 on request 121, got {codes[-1]}"
+        codes = [c.get("/api/status/dev-rl-user").status_code for _ in range(total)]
+    assert codes[-1] == 429, f"expected 429 on request {total}, got {codes[-1]}"
     assert 429 not in codes[:-1], "requests under the limit must not be blocked"
 
 

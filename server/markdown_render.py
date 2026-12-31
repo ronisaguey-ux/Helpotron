@@ -1,4 +1,4 @@
-"""Server-side markdown + LaTeX -> HTML rendering.
+r"""Server-side markdown + LaTeX -> HTML rendering.
 
 This exists to move formatting OFF the clients and onto the server, per the
 "thinnest wrapper" directive (2026-09-14). Today the web app renders markdown
