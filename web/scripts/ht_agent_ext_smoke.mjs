@@ -8,7 +8,9 @@ import { mkdirSync } from 'fs';
 const OUT = '/tmp/ht_dogfood';
 mkdirSync(OUT, { recursive: true });
 const BASE = 'http://localhost:5173';
-const ADMIN = 'RoniDev', ADMINPW = process.env.ADMIN_PW || 'ChromiumSmoke9!';
+const ADMIN = 'RoniDev';
+const ADMINPW = process.env.ADMIN_PW;
+if (!ADMINPW) throw new Error('ADMIN_PW is required (see scripts/create_admin.py)');
 const out = { ext: null, teams: null };
 
 // ---------- PART 1: extension content script against fake Canvas DOM ----------
