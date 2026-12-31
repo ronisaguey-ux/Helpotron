@@ -17,7 +17,8 @@ mkdirSync(OUT, { recursive: true });
 const PU = 'uismoke_' + Date.now().toString(36);
 const PW = 'UiSmoke123!';
 const ADMIN = 'RoniDev';
-const ADMINPW = process.env.ADMIN_PW || 'ChromiumSmoke9!';
+const ADMINPW = process.env.ADMIN_PW;
+if (!ADMINPW) throw new Error('ADMIN_PW is required (see scripts/create_admin.py)');
 const results = [];
 const consoleErrors = [];
 

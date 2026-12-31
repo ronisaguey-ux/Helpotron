@@ -17,7 +17,8 @@ const snapshot = (page, name) =>
 const PU = 'demo_pw_' + Date.now().toString(36);
 const PW = 'Smoke12345!';
 const ADMIN = 'RoniDev';
-const ADMINPW = process.env.ADMIN_PW || 'ChromiumSmoke9!';
+const ADMINPW = process.env.ADMIN_PW;
+if (!ADMINPW) throw new Error('ADMIN_PW is required (see scripts/create_admin.py)');
 
 const rec = (severity, where, issue, detail = '') => results.push({ severity, where, issue, detail });
 
