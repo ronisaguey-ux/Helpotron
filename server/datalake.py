@@ -32,12 +32,6 @@ INSIGHTS_DIR = DATALAKE_DIR / "insights"
 CORPUS_DIR = DATALAKE_DIR / "training_corpus"
 
 
-def _ensure_directories() -> None:
-    for d in [DATALAKE_DIR, TELEMETRY_DIR, FEEDBACK_DIR, INSIGHTS_DIR, CORPUS_DIR]:
-        d.mkdir(parents=True, exist_ok=True)
-
-
-
 
 def _anonymize_id(raw_id: Any) -> str:
     """Anonymizes user IDs or document IDs into a salted SHA256 truncated hash."""
